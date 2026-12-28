@@ -1,0 +1,16 @@
+# 預設全部忽略，只開放清單上的檔案；新檔案不會自動被上傳
+/*
+!/README.md
+!/.gitignore
+!/.github/
+!/docs/
+!/source/
+!/tools/
+__pycache__/
+*.csv
+*.pkl
+*.npz
+*.zip
+*.docx
+*.pptx
+.env*

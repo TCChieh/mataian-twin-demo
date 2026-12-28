@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><meta name="description" content="使用公開地圖與虛構人物的 3D 避難模擬示範。不是研究結果。">
+<title>數位分身示範（虛構資料）</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
+<body><div id="map"></div>
+<div id="warn"><b data-i="warn"></b><span data-i="warn2"></span></div>
+<aside><div class="top"><h1 data-i="title"></h1><button id="lang">EN</button></div>
+<p data-i="intro"></p>
+<div class="stat"><div><b id="sRoad">0</b><span data-i="road"></span></div><div><b id="sWet">0</b><span data-i="wet"></span></div><div><b id="sDone">0</b><span data-i="done"></span></div></div>
+<label><span data-i="n"></span><output id="oN"></output><input id="iN" type="range" min="50" max="800" step="50" value="400"></label>
+<label><span data-i="dep"></span><output id="oD"></output><input id="iD" type="range" min="0" max="120" step="10" value="50"></label>
+<label><span data-i="sd"></span><output id="oS"></output><input id="iS" type="range" min="5" max="60" step="5" value="20"></label>
+<label><span data-i="water"></span><output id="oW"></output><input id="iW" type="range" min="30" max="180" step="10" value="100"></label>
+<div class="leg"><i class="dry"></i><span data-i="lDry"></span><i class="wet"></i><span data-i="lWet"></span><i class="dst"></i><span data-i="lDst"></span></div>
+<button id="again" data-i="again"></button></aside>
+<footer><button id="play" aria-label="play">▶</button><input id="time" type="range" min="0" max="240" step="0.1" value="0" aria-label="time"><output id="clock"></output></footer>
+<div id="src"><a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" rel="noopener">Terrain Tiles</a> · deck.gl</div>
+<div id="load"></div>
+<script src="vendor/deck.gl-9.1.14.min.js"></script><script src="app.js"></script></body></html>
