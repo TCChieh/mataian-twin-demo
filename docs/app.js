@@ -4,16 +4,14 @@
 const { Deck, MapView, SimpleMeshLayer, SolidPolygonLayer, PathLayer, ScatterplotLayer, ColumnLayer, TextLayer, COORDINATE_SYSTEM, LightingEffect, AmbientLight, DirectionalLight } = deck;
 const ONE = [0], $ = (s) => document.querySelector(s), T_END = 240, SPEED = 3 * 60; // 示範移動速度：每分鐘 180 m
 const TX = {
-  zh: { warn: '示範用，資料是虛構的。', warn2: '不是研究結果，也不是淹水預報或避難指引。', title: '數位分身示範', intro: '真實的公開地形與道路，加上電腦隨機產生的人和水。拉動滑桿，看看會怎麼變。', road: '人在路上', wet: '在有水的路上', done: '已到集合點', n: '虛構人數', dep: '平均出發時間', sd: '出發時間的分散', water: '水擴散完成的時間', lDry: '路上的人', lWet: '碰到水', lDst: '虛構集合點', again: '換一批隨機的人', min: ' 分', clock: (t) => `第 ${t} 分鐘`, load: '載入中…', fail: '載入失敗，請重新整理。' },
-  en: { warn: 'Demo with made-up data.', warn2: 'Not research results, a flood forecast or evacuation advice.', title: 'Digital twin demo', intro: 'Real public terrain and roads, with randomly generated people and water. Move the sliders to see what changes.', road: 'on the road', wet: 'on wet roads', done: 'arrived', n: 'Made-up people', dep: 'Mean departure', sd: 'Departure spread', water: 'Water fully spread at', lDry: 'On the road', lWet: 'In water', lDst: 'Made-up meeting point', again: 'New random people', min: ' min', clock: (t) => `Minute ${t}`, load: 'Loading…', fail: 'Could not load. Please refresh.' } };
+  zh: { warn: '示範用，資料是虛構的。', warn2: '不是研究結果，也不是淹水預報或避難指引。', title: '數位分身示範', intro: '真實的公開地形與道路，加上電腦隨機產生的人和水。拉動滑桿，看看會怎麼變。', road: '人在路上', wet: '在有水的路上', done: '已到集合點', n: '虛構人數', dep: '平均出發時間', sd: '出發時間的分散', water: '水擴散完成的時間', lDry: '路上的人', lWet: '碰到水', lDst: '虛構集合點', again: '換一批隨機的人', min: ' 分', clock: (t) => `第 ${t} 分鐘`, load: '載入中…', fail: '載入失敗，請重新整理。', nogl: '這個瀏覽器不支援 3D 顯示（WebGL2），請更新系統或換瀏覽器。', panel: '設定' },
+  en: { warn: 'Demo with made-up data.', warn2: 'Not research results, a flood forecast or evacuation advice.', title: 'Digital twin demo', intro: 'Real public terrain and roads, with randomly generated people and water. Move the sliders to see what changes.', road: 'on the road', wet: 'on wet roads', done: 'arrived', n: 'Made-up people', dep: 'Mean departure', sd: 'Departure spread', water: 'Water fully spread at', lDry: 'On the road', lWet: 'In water', lDst: 'Made-up meeting point', again: 'New random people', min: ' min', clock: (t) => `Minute ${t}`, load: 'Loading…', fail: 'Could not load. Please refresh.', nogl: 'This browser cannot show 3D (WebGL2). Please update it or try another one.', panel: 'Settings' } };
 let lang = navigator.language.startsWith('zh') ? 'zh' : 'en', seed = 1, t = 0, play = false, M, order, water, agents = [], trees, dk, V, wetStep = -1, wetMesh;
 const MATTE = { ambient: 0.6, diffuse: 0.3, shininess: 1, specularColor: [0, 0, 0] };
 const rng = (a) => () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 
-async function pixels(url) {
-  const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return g.getImageData(0, 0, b.width, b.height).data;
-}
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`); return r; }
+async function picture(url) { const i = new Image(); i.src = url; await i.decode(); return i; }
 function tree(dest) { // 從集合點反向找最短路（Dijkstra，二元堆積）
   const n = M.nodes.length, dist = new Float64Array(n).fill(Infinity), next = new Int32Array(n).fill(-1), h = [[0, dest]]; dist[dest] = 0;
   const push = (x) => { let i = h.push(x) - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } };
@@ -61,10 +59,11 @@ function text() {
 }
 const setPlay = (v) => { play = v; $('#play').textContent = v ? '❚❚' : '▶'; };
 async function main() {
-  $('#load').textContent = TX[lang].load; text();
-  const [m, ord, dem, tex] = await Promise.all([fetch('data/map.json').then((r) => r.json()), pixels('data/demo_water.png'), pixels('data/terrain.png'), fetch('data/terrain.jpg').then((r) => r.blob()).then((b) => createImageBitmap(b))]); M = m; M.tex = tex;
-  const [W, S, E, N] = M.bounds, [w, h] = M.grid, n = w * h, kx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320; order = new Uint8Array(n); const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); M.origin = [(W + E) / 2, (S + N) / 2, 0];
-  for (let i = 0; i < n; i++) { order[i] = ord[i * 4]; const c = i % w, r = (i / w) | 0; pos[i * 3] = ((c + 0.5) / w - 0.5) * (E - W) * kx; pos[i * 3 + 1] = (0.5 - (r + 0.5) / h) * (N - S) * 110850; pos[i * 3 + 2] = (dem[i * 4] * 65536 + dem[i * 4 + 1] * 256 + dem[i * 4 + 2]) / 10 - 10000; uv[i * 2] = (c + 0.5) / w; uv[i * 2 + 1] = (r + 0.5) / h; }
+  $('#load').textContent = TX[lang].load; text(); if (innerWidth < 700 || innerHeight < 480) $('#set').open = false;
+  if (!document.createElement('canvas').getContext('webgl2')) { $('#load').textContent = TX[lang].nogl; return; }
+  const [m, ord, dem, tex] = await Promise.all([get('data/map.json').then((r) => r.json()), get('data/demo_water.bin').then((r) => r.arrayBuffer()), get('data/terrain.bin').then((r) => r.arrayBuffer()), picture('data/terrain.jpg')]); M = m; M.tex = tex;
+  const [W, S, E, N] = M.bounds, [w, h] = M.grid, n = w * h, kx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320; order = new Uint8Array(ord); const z10 = new Int16Array(dem), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); M.origin = [(W + E) / 2, (S + N) / 2, 0];
+  for (let i = 0; i < n; i++) { const c = i % w, r = (i / w) | 0; pos[i * 3] = ((c + 0.5) / w - 0.5) * (E - W) * kx; pos[i * 3 + 1] = (0.5 - (r + 0.5) / h) * (N - S) * 110850; pos[i * 3 + 2] = z10[i] / 10; uv[i * 2] = (c + 0.5) / w; uv[i * 2 + 1] = (r + 0.5) / h; }
   const dx = (E - W) * kx / w, up = new Float32Array(n * 3), lift = pos.slice(), tri = new Uint32Array((w - 1) * (h - 1) * 6); let k = 0;
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { // 法線與三角面
     const i = r * w + c, z = (a, b) => pos[(Math.min(h - 1, Math.max(0, a)) * w + Math.min(w - 1, Math.max(0, b))) * 3 + 2], gx = (z(r, c - 1) - z(r, c + 1)) / (2 * dx), gy = (z(r + 1, c) - z(r - 1, c)) / (2 * dx), l = Math.hypot(gx, gy, 1);
@@ -76,7 +75,8 @@ async function main() {
   M.adj = M.nodes.map(() => []); for (const [a, b, d] of M.edges) { M.adj[a].push([b, d]); M.adj[b].push([a, d]); }
   M.low = M.nodes.map((p, i) => i).filter((i) => M.nodes[i][2] < 200); trees = M.dest.map((d) => tree(d[1]));
   M.labels = [...M.places.map((p) => [p[0], [p[1], p[2], p[3] + 90]]), ...M.dest.map((d) => [d[0], [...M.nodes[d[1]].slice(0, 2), M.nodes[d[1]][2] + 330]])];
-  dk = new Deck({ parent: $('#map'), views: new MapView({ farZMultiplier: 3 }), initialViewState: { longitude: 121.437, latitude: 23.652, zoom: 12.45, pitch: 50, bearing: -12, maxPitch: 75, minZoom: 11, maxZoom: 17 }, controller: true, layers: [], effects: [new LightingEffect({ a: new AmbientLight({ color: [255, 255, 255], intensity: 1.1 }), d: new DirectionalLight({ color: [255, 245, 230], intensity: 1.0, direction: [1, -2, -3] }) })] });
+  const small = innerWidth < 700 || innerHeight < 480; dk = new Deck({ parent: $('#map'), useDevicePixels: Math.min(devicePixelRatio || 1, 2), views: new MapView({ farZMultiplier: 3 }), initialViewState: { longitude: 121.437, latitude: 23.652, zoom: small ? 11.3 : 12.45, pitch: 50, bearing: -12, maxPitch: 75, minZoom: 10.5, maxZoom: 17 }, controller: true, layers: [], effects: [new LightingEffect({ a: new AmbientLight({ color: [255, 255, 255], intensity: 1.1 }), d: new DirectionalLight({ color: [255, 245, 230], intensity: 1.0, direction: [1, -2, -3] }) })] });
+  $('#map').addEventListener('webglcontextlost', () => { play = false; $('#load').hidden = false; $('#load').textContent = TX[lang].fail; }, true);
   people(); render(); $('#load').hidden = true; setPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   let last = performance.now(); const tick = (now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (play) { t += dt * 4; if (t >= T_END) { t = T_END; setPlay(false); } render(); } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }

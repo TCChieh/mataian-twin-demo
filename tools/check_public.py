@@ -4,10 +4,12 @@ import re, sys, subprocess
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 ALLOW = [r'README\.md', r'\.gitignore', r'\.github/workflows/check\.yml', r'tools/(build|check_public)\.py', r'source/osm_[ab]\.json', r'source/tiles/13_\d+_\d+\.png',
-         r'docs/(index\.html|app\.js|style\.css|\.nojekyll)', r'docs/data/(map\.json|terrain\.png|terrain\.jpg|demo_water\.png)', r'docs/vendor/deck\.gl-(9\.1\.14\.min\.js|LICENSE\.txt)']
+         r'docs/(index\.html|app\.js|style\.css|\.nojekyll)', r'docs/data/(map\.json|terrain\.bin|terrain\.jpg|demo_water\.bin)', r'docs/vendor/deck\.gl-(9\.1\.14\.min\.js|LICENSE\.txt)']
 BAD = {'金鑰': r'eyJ[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN|(?i:api[_-]?key|access[_-]?token|password)\s*[:=]\s*["\'][^"\']+',
        '電子郵件': r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}', '本機路徑': r'[A-Za-z]:[\\/]+Users|/home/[a-z]|/Users/[a-z]',
        '電信資料欄位': r'(?i)\bgrid_?id\b|\bstaying\b|遠傳|中華電信|\bFET\b|\bCHT\b'}
+import json
+GW, GH = json.loads((R / 'docs/data/map.json').read_text('utf-8'))['grid']; BINARY = {'docs/data/terrain.bin': GW * GH * 2, 'docs/data/demo_water.bin': GW * GH}
 files = [f for f in R.rglob('*') if f.is_file() and '.git' not in f.relative_to(R).parts and '__pycache__' not in f.parts]; bad = []
 try:   # 已被 git 追蹤的檔案也要在清單上，就算本機已刪
     tr = subprocess.run(['git', '-C', str(R), 'ls-files', '-z'], capture_output=True, text=True, encoding='utf-8').stdout.split('\0')
@@ -20,6 +22,9 @@ for f in files:
         b = f.read_bytes()
         if b'Exif' in b[:4096] or b'tEXt' in b or b'iTXt' in b: 
             if not n.startswith('source/tiles/'): bad.append(f'圖片帶有附加資訊：{n}')
+        continue
+    if n in BINARY:
+        if len(f.read_bytes()) != BINARY[n]: bad.append(f'大小不對：{n}')
         continue
     if n in ('tools/check_public.py',) or n.startswith('docs/vendor/'): continue
     s = f.read_text('utf-8')

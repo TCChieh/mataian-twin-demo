@@ -2,6 +2,8 @@
 
 > **資料是虛構的。** 這不是研究結果，也不是淹水預報或避難指引。
 
+**直接打開：https://tcchieh.github.io/mataian-twin-demo/** （電腦、手機都可以；需要支援 WebGL2 的瀏覽器）
+
 在瀏覽器裡看 3D 地形、道路、水的擴散，以及一群隨機產生的人走向集合點。可以拉動滑桿改變人數、出發時間和水擴散的快慢。
 
 *A 3D digital-twin demo with real public terrain and roads, and entirely made-up people and water. Not research results, a flood forecast or evacuation advice.*

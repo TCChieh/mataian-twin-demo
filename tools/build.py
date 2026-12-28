@@ -27,8 +27,7 @@ px = ((lon + 180) / 360 * n - x0) * 256 - .5; py = np.array([(txy(0, v)[1] - y0)
 c0, r0 = np.floor(px).astype(int), np.floor(py).astype(int); fc, fr = px - c0, (py - r0)[:, None]
 g = lambda a, b: big[np.ix_(r0 + a, c0 + b)]
 H = (g(0, 0) * (1 - fc) + g(0, 1) * fc) * (1 - fr) + (g(1, 0) * (1 - fc) + g(1, 1) * fc) * fr
-q = np.round((H + 10000) * 10).astype(int)
-Image.fromarray(np.stack([q >> 16 & 255, q >> 8 & 255, q & 255], -1).astype(np.uint8)).save(OUT / 'terrain.png', optimize=True)
+(OUT / 'terrain.bin').write_bytes(np.round(H * 10).astype('<i2').tobytes())   # 高程 ×10；用原始數值檔，因為部分瀏覽器會在讀取圖片像素時加雜訊
 def cell(lo, la): return min(GH - 1, max(0, int((N - la) / (N - S) * GH))), min(GW - 1, max(0, int((lo - W) / (E - W) * GW)))
 def z(lo, la): return round(float(H[cell(lo, la)]), 1)
 inside = lambda lo, la: W < lo < E and S < la < N
@@ -99,7 +98,7 @@ while pq:
                 up = max(0, H[a, b] - h0); w = v + 25 * math.hypot(dr, dc) * 1.5 + 160 * up
                 if w < cost[a, b] - 1e-6: cost[a, b] = w; heapq.heappush(pq, (w, a, b, max(h0 - .02, min(h0, H[a, b] + .5))))
 order = np.clip(cost / 4200, 0, 1); order = np.where(order >= 1, 255, order * 250).astype(np.uint8)
-Image.fromarray(order).save(OUT / 'demo_water.png', optimize=True)
+(OUT / 'demo_water.bin').write_bytes(order.tobytes())
 
 pl = [[e['tags']['name'].split(' ')[0], e['lon'], e['lat'], z(e['lon'], e['lat'])] for e in B if e['type'] == 'node' and e.get('tags', {}).get('place') in ('town', 'village') and inside(e['lon'], e['lat'])]
 # 示範集合點：純粹取道路網最靠近畫面四個方位的點，和真實避難所無關
