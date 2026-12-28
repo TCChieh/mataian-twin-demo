@@ -48,6 +48,7 @@ for e in B:
 im.save(OUT / 'terrain.jpg', quality=84)
 
 # ---- 道路圖（最大連通的一塊）與建物
+BRIDGE = {1464267788}   # 馬太鞍溪上的橋（OSM 編號），網頁上可以切換封閉或開放
 cls = {'primary': 2, 'secondary': 2, 'tertiary': 1, 'residential': 0, 'unclassified': 0, 'service': 0, 'track': 0}
 idx, xy, ed = {}, [], []
 def node(p):
@@ -60,9 +61,9 @@ for e in A:
         c = [p for p in line(e) if inside(*p)]
         for a, b in zip(c, c[1:]):
             m = math.hypot((a[0] - b[0]) * MX, (a[1] - b[1]) * MY)
-            if 0 < m < 1500: ed.append((node(a), node(b), round(m, 1), cls[t['highway']]))
+            if 0 < m < 1500: ed.append((node(a), node(b), round(m, 1), cls[t['highway']], int(e['id'] in BRIDGE)))
 adj = [[] for _ in xy]
-for a, b, m, c in ed: adj[a].append(b); adj[b].append(a)
+for a, b, *_ in ed: adj[a].append(b); adj[b].append(a)
 comp = [-1] * len(xy); best = []
 for s in range(len(xy)):
     if comp[s] < 0:
@@ -73,7 +74,7 @@ for s in range(len(xy)):
                 if comp[v] < 0: comp[v] = s; st.append(v)
         if len(got) > len(best): best = got
 new = {o: i for i, o in enumerate(sorted(best))}
-nodes = [[*xy[o], z(*xy[o])] for o in sorted(best)]; edges = [[new[a], new[b], m, c] for a, b, m, c in ed if a in new]
+nodes = [[*xy[o], z(*xy[o])] for o in sorted(best)]; edges = [[new[a], new[b], m, c, k] for a, b, m, c, k in ed if a in new]; assert any(e[4] for e in edges)
 bl = []
 for e in A:
     if 'building' in e.get('tags', {}) and len(line(e)) > 3 and all(inside(*p) for p in line(e)):
